@@ -14,14 +14,14 @@ URL = f"http://127.0.0.1:{PORT}"
 JAR = Path("target/gerador-0.0.1-SNAPSHOT.jar").resolve()
 
 def request(path, method="GET", expected=200):
-    req = urllib.request.Request(URL + path, method=method, headers={"Accept": "application/json"})
+    req = urllib.request.Request(URL + path, method=method, headers={"Accept": "application/json" if path.startswith("/api/") else "text/html"})
     try:
         with urllib.request.urlopen(req, timeout=45) as res:
             status, body = res.status, res.read()
     except urllib.error.HTTPError as exc:
         status, body = exc.code, exc.read()
     assert status == expected, (path, status, expected, body[:300])
-    return json.loads(body) if body and b"application/json" in req.headers.get("Accept", "").encode() and body.lstrip().startswith((b"{", b"[")) else body
+    return json.loads(body) if body and path.startswith("/api/") and body.lstrip().startswith((b"{", b"[")) else body
 
 def parallel(items, operation):
     with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
