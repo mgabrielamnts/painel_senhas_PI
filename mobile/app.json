@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Vida+ Saúde",
+    "slug": "vida-mais-saude",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "br.edu.fatec.vidamaissaude"
+    },
+    "ios": {
+      "bundleIdentifier": "br.edu.fatec.vidamaissaude",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Conecta o aplicativo ao painel de atendimento na rede local.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    }
+  }
+}
