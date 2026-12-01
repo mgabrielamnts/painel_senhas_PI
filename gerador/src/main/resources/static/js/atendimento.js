@@ -10,6 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const historyCount = document.querySelector(".history-count span");
     const filaNormal = document.getElementById("filaNormal");
     const filaPreferencial = document.getElementById("filaPreferencial");
+    const btnFinalizar = document.getElementById("btnFinalizar");
+    const senhaDoGuiche = document.getElementById("senhaDoGuiche");
+    let atendimentosEmAndamento = {};
+    let operacaoEmAndamento = false;
+    let versaoEstado = 0;
 
     if (!guiche || !buttons.length) {
         return;
@@ -103,11 +108,39 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function atualizarGuicheSelecionado() {
+        const numero = atendimentosEmAndamento[guiche.value];
+        btnFinalizar.disabled = operacaoEmAndamento || !numero;
+        senhaDoGuiche.textContent = numero ? `Em atendimento: ${numero}` : "Nenhuma senha em atendimento";
+    }
+
+    // Atualiza as senhas atuais e as filas sem precisar recarregar a página.
+    function atualizarEstado(dados) {
+        const atualizar = (elemento, status, tipo, senha) => {
+            const numero = senha ? senha.numero : "--";
+            if (elemento.textContent.trim() !== numero) {
+                elemento.textContent = numero;
+                if (senha) animarSenha(elemento);
+            }
+            atualizarStatus(status, tipo, !!senha);
+        };
+        atualizar(senhaNormal, statusNormal, "NORMAL", dados.senhaNormalAtual);
+        atualizar(senhaPreferencial, statusPreferencial, "PREFERENCIAL", dados.senhaPreferencialAtual);
+        if (filaNormal && typeof dados.filaNormal === "number") filaNormal.textContent = `${dados.filaNormal} na fila`;
+        if (filaPreferencial && typeof dados.filaPreferencial === "number") filaPreferencial.textContent = `${dados.filaPreferencial} na fila`;
+        atendimentosEmAndamento = dados.atendimentosEmAndamento || {};
+        atualizarGuicheSelecionado();
+        atualizarHistorico(dados.historico);
+    }
+
+    guiche.addEventListener("change", atualizarGuicheSelecionado);
+
     // Atualiza a quantidade na fila mesmo quando a senha é retirada pelo celular.
     let consultandoFila = false;
     async function atualizarFilas() {
-        if (consultandoFila || [...buttons].some(botao => botao.disabled)) return;
+        if (consultandoFila || operacaoEmAndamento) return;
         consultandoFila = true;
+        const versao = versaoEstado;
         try {
             const resposta = await fetch("/api/painel", {
                 cache: "no-store",
@@ -115,9 +148,8 @@ document.addEventListener("DOMContentLoaded", () => {
             });
             if (!resposta.ok) return;
             const dados = await resposta.json();
-            if ([...buttons].some(botao => botao.disabled)) return;
-            if (filaNormal) filaNormal.textContent = `${dados.filaNormal} na fila`;
-            if (filaPreferencial) filaPreferencial.textContent = `${dados.filaPreferencial} na fila`;
+            if (operacaoEmAndamento || versao !== versaoEstado) return;
+            atualizarEstado(dados);
         } catch (erro) {
             console.warn("Não foi possível atualizar as filas:", erro);
         } finally {
@@ -173,14 +205,45 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // O atendente finaliza a senha do guichê selecionado.
+    btnFinalizar.addEventListener("click", async () => {
+        const numeroGuiche = guiche.value;
+        const numero = atendimentosEmAndamento[numeroGuiche];
+        if (!numero || operacaoEmAndamento) return;
+        operacaoEmAndamento = true;
+        versaoEstado++;
+        atualizarGuicheSelecionado();
+        try {
+            const resposta = await fetch(`/api/atendimento/finalizar?guiche=${encodeURIComponent(numeroGuiche)}&numero=${encodeURIComponent(numero)}`, {
+                method: "POST",
+                headers: { "Accept": "application/json" }
+            });
+            if (!resposta.ok) throw new Error("Não foi possível finalizar. Confira a senha do guichê.");
+            atualizarEstado(await resposta.json());
+        } catch (erro) {
+            alert(erro.message);
+        } finally {
+            operacaoEmAndamento = false;
+            atualizarGuicheSelecionado();
+            atualizarFilas();
+        }
+    });
+
     buttons.forEach(button => {
         button.addEventListener("click", async () => {
-            if (button.disabled) return;
+            if (button.disabled || operacaoEmAndamento) return;
+            if (atendimentosEmAndamento[guiche.value]) {
+                alert("Finalize o atendimento atual do guichê primeiro.");
+                return;
+            }
 
             const tipo = button.dataset.tipo;
             const numeroGuiche = guiche.value;
 
             button.disabled = true;
+            operacaoEmAndamento = true;
+            versaoEstado++;
+            atualizarGuicheSelecionado();
 
             if (typeof gsap !== "undefined") {
                 gsap.to(button, { scale: .97, duration: .12 });
@@ -198,35 +261,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
 
                 if (!response.ok) {
-                    throw new Error(`Erro HTTP: ${response.status}`);
+                    throw new Error(response.status === 409 ? "Finalize o atendimento atual do guichê primeiro." : "Não foi possível chamar a senha. Tente novamente.");
                 }
 
                 const dados = await response.json();
 
-                // Atualiza somente a senha normal.
-                if (dados.senhaNormalAtual) {
-                    senhaNormal.textContent = dados.senhaNormalAtual.numero;
-                    animarSenha(senhaNormal);
-                    atualizarStatus(statusNormal, "NORMAL", true);
-                }
-
-                // Atualiza somente a senha preferencial.
-                if (dados.senhaPreferencialAtual) {
-                    senhaPreferencial.textContent = dados.senhaPreferencialAtual.numero;
-                    animarSenha(senhaPreferencial);
-                    atualizarStatus(statusPreferencial, "PREFERENCIAL", true);
-                }
-
-                // Atualiza o histórico sem recarregar a página.
-                atualizarHistorico(dados.historico);
-
-                // Atualiza os badges de quantas senhas ainda aguardam na fila.
-                if (filaNormal && typeof dados.filaNormal === "number") {
-                    filaNormal.textContent = `${dados.filaNormal} na fila`;
-                }
-                if (filaPreferencial && typeof dados.filaPreferencial === "number") {
-                    filaPreferencial.textContent = `${dados.filaPreferencial} na fila`;
-                }
+                atualizarEstado(dados);
 
                 if (typeof gsap !== "undefined") {
                     gsap.to(button, { scale: 1, duration: .2 });
@@ -254,7 +294,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     );
                 }
 
-                alert("Não foi possível chamar a senha. Tente novamente.");
+                alert(error.message);
+            } finally {
+                operacaoEmAndamento = false;
+                atualizarGuicheSelecionado();
+                atualizarFilas();
             }
         });
 

@@ -6,8 +6,8 @@ import java.time.LocalDateTime;
 /**
  * Representa uma senha de atendimento (Model, na arquitetura MVC do projeto).
  * <p>
- * O estado da senha só muda através de {@link #marcarComoChamada(int)}, que
- * concentra a regra de negócio "chamar uma senha" dentro do próprio objeto,
+ * O estado da senha muda através dos métodos de chamada e finalização, que
+ * concentram essas regras dentro do próprio objeto,
  * em vez de deixá-la espalhada em setters públicos usados pelo serviço.
  * O horário de geração e o horário da chamada ficam registrados para que a
  * camada de estatística calcule o tempo de espera de cada senha.
@@ -21,6 +21,7 @@ public class Senha {
     private StatusSenha status;
     private int guiche;
     private LocalDateTime horaChamada;
+    private LocalDateTime horaFinalizacao;
 
     public Senha(String numero, TipoSenha tipo) {
         this.numero = numero;
@@ -35,6 +36,9 @@ public class Senha {
      * tempo de espera).
      */
     public void marcarComoChamada(int guiche) {
+        if (status != StatusSenha.AGUARDANDO) {
+            throw new IllegalStateException("A senha não está aguardando.");
+        }
         this.guiche = guiche;
         this.status = StatusSenha.EM_ATENDIMENTO;
         this.horaChamada = LocalDateTime.now();
@@ -61,6 +65,26 @@ public class Senha {
     public long getTempoDecorridoSegundos() {
         LocalDateTime fim = horaChamada != null ? horaChamada : LocalDateTime.now();
         return Duration.between(horaGeracao, fim).getSeconds();
+    }
+
+    // Registra o fim do atendimento para calcular sua duração.
+    public void marcarComoAtendida() {
+        if (status != StatusSenha.EM_ATENDIMENTO) {
+            throw new IllegalStateException("A senha não está em atendimento.");
+        }
+        horaFinalizacao = LocalDateTime.now();
+        status = StatusSenha.ATENDIDA;
+    }
+
+    public LocalDateTime getHoraFinalizacao() {
+        return horaFinalizacao;
+    }
+
+    public Long getTempoAtendimentoSegundos() {
+        if (horaChamada == null || horaFinalizacao == null) {
+            return null;
+        }
+        return Duration.between(horaChamada, horaFinalizacao).getSeconds();
     }
 
     public String getNumero() {

@@ -84,19 +84,22 @@ document.addEventListener("DOMContentLoaded", () => {
             statusTextoEl.textContent = TEXTO_STATUS[consulta.status] || consulta.status;
             tempoEl.textContent = formatarTempo(consulta.tempoEsperaSegundos);
 
-            const chamada = consulta.status !== "AGUARDANDO";
+            const chamada = consulta.status === "EM_ATENDIMENTO";
             statusEl.classList.toggle("status-chamada", chamada);
 
             if (chamada) {
                 esconder(posicaoBox);
                 mostrar(guicheBox);
                 guicheEl.textContent = consulta.guiche != null ? consulta.guiche : "--";
-                // Já foi chamada: não há mais motivo para continuar o polling.
-                pararPolling();
-            } else {
+                // Continua acompanhando até o atendimento ser finalizado.
+            } else if (consulta.status === "AGUARDANDO") {
                 mostrar(posicaoBox);
                 esconder(guicheBox);
                 posicaoEl.textContent = consulta.posicaoNaFila;
+            } else {
+                esconder(posicaoBox);
+                esconder(guicheBox);
+                pararPolling();
             }
 
         } catch (erroRequisicao) {

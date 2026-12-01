@@ -33,6 +33,7 @@ public class PainelApiController {
         // Mostra também quantas pessoas ainda estão aguardando.
         resposta.put("filaNormal", gerenciador.getTamanhoFila(TipoSenha.NORMAL));
         resposta.put("filaPreferencial", gerenciador.getTamanhoFila(TipoSenha.PREFERENCIAL));
+        resposta.put("atendimentosEmAndamento", gerenciador.getAtendimentosEmAndamento());
         return resposta;
     }
 }

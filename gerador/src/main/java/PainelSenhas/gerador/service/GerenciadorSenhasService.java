@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Queue;
 
 /**
@@ -77,6 +79,11 @@ public class GerenciadorSenhasService {
      * a chama — mantém o fluxo simples funcionando mesmo sem autoatendimento.
      */
     public synchronized Senha chamarProxima(TipoSenha tipo, int guiche) {
+        validarGuiche(guiche);
+        // Cada guichê precisa finalizar o atendimento antes de chamar outro paciente.
+        if (buscarAtendimentoAtual(guiche) != null) {
+            throw new IllegalStateException("Finalize o atendimento atual do guichê primeiro.");
+        }
         Senha senha = getFila(tipo).poll();
 
         if (senha == null) {
@@ -101,6 +108,54 @@ public class GerenciadorSenhasService {
         registroAtendimentos.add(senha);
 
         return senha;
+    }
+
+    // Busca a senha em atendimento no guichê selecionado.
+    private Senha buscarAtendimentoAtual(int guiche) {
+        return registroAtendimentos.stream()
+                .filter(senha -> senha.getGuiche() == guiche && senha.getStatus() == StatusSenha.EM_ATENDIMENTO)
+                .findFirst().orElse(null);
+    }
+
+    private void validarGuiche(int guiche) {
+        if (guiche < 1 || guiche > 5) {
+            throw new IllegalArgumentException("Guichê inválido.");
+        }
+    }
+
+    public synchronized Map<Integer, String> getAtendimentosEmAndamento() {
+        Map<Integer, String> atendimentos = new TreeMap<>();
+        for (Senha senha : registroAtendimentos) {
+            if (senha.getStatus() == StatusSenha.EM_ATENDIMENTO) {
+                atendimentos.put(senha.getGuiche(), senha.getNumero());
+            }
+        }
+        return atendimentos;
+    }
+
+    public synchronized Senha finalizarAtendimento(int guiche, String numero) {
+        validarGuiche(guiche);
+        Senha senha = buscarAtendimentoAtual(guiche);
+        if (senha == null || !senha.getNumero().equals(numero)) {
+            throw new IllegalStateException("Essa senha não está em atendimento no guichê.");
+        }
+        senha.marcarComoAtendida();
+
+        // Mantém o histórico e atualiza as senhas que ainda estão em atendimento.
+        senhaAtual = ultimaSenhaEmAtendimento(null);
+        senhaNormalAtual = ultimaSenhaEmAtendimento(TipoSenha.NORMAL);
+        senhaPreferencialAtual = ultimaSenhaEmAtendimento(TipoSenha.PREFERENCIAL);
+        return senha;
+    }
+
+    private Senha ultimaSenhaEmAtendimento(TipoSenha tipo) {
+        for (int i = registroAtendimentos.size() - 1; i >= 0; i--) {
+            Senha senha = registroAtendimentos.get(i);
+            if (senha.getStatus() == StatusSenha.EM_ATENDIMENTO && (tipo == null || senha.getTipo() == tipo)) {
+                return senha;
+            }
+        }
+        return null;
     }
 
     private Senha criarNovaSenha(TipoSenha tipo) {
@@ -182,8 +237,8 @@ public class GerenciadorSenhasService {
         return tipo == TipoSenha.NORMAL ? filaNormal : filaPreferencial;
     }
 
-    public List<Senha> getHistorico() {
-        return Collections.unmodifiableList(historico);
+    public synchronized List<Senha> getHistorico() {
+        return Collections.unmodifiableList(new ArrayList<>(historico));
     }
 
     /**

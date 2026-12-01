@@ -3,6 +3,8 @@ package PainelSenhas.gerador.api;
 import PainelSenhas.gerador.model.Senha;
 import PainelSenhas.gerador.model.TipoSenha;
 import PainelSenhas.gerador.service.GerenciadorSenhasService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,10 +36,36 @@ public class AtendimentoApiController {
             @RequestParam int guiche,
             @RequestParam(defaultValue = "NORMAL") TipoSenha tipo
     ) {
-        Senha senhaChamada = gerenciador.chamarProxima(tipo, guiche);
+        synchronized (gerenciador) {
+            try {
+                return montarResposta(gerenciador.chamarProxima(tipo, guiche), null);
+            } catch (IllegalArgumentException erro) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, erro.getMessage());
+            } catch (IllegalStateException erro) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, erro.getMessage());
+            }
+        }
+    }
 
+    // Finaliza apenas a senha que está no guichê informado.
+    @PostMapping("/finalizar")
+    public Map<String, Object> finalizar(@RequestParam int guiche, @RequestParam String numero) {
+        synchronized (gerenciador) {
+            try {
+                return montarResposta(null, gerenciador.finalizarAtendimento(guiche, numero));
+            } catch (IllegalArgumentException erro) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, erro.getMessage());
+            } catch (IllegalStateException erro) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, erro.getMessage());
+            }
+        }
+    }
+
+    private Map<String, Object> montarResposta(Senha senhaChamada, Senha senhaFinalizada) {
         Map<String, Object> resposta = new LinkedHashMap<>();
         resposta.put("senhaChamada", senhaChamada);
+        resposta.put("senhaFinalizada", senhaFinalizada);
+        resposta.put("atendimentosEmAndamento", gerenciador.getAtendimentosEmAndamento());
         resposta.put("senhaNormalAtual", gerenciador.getSenhaNormalAtual());
         resposta.put("senhaPreferencialAtual", gerenciador.getSenhaPreferencialAtual());
         resposta.put("historico", gerenciador.getHistorico());
