@@ -5,7 +5,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const resultado = document.getElementById("totemResultado");
     const numero = document.getElementById("totemNumero");
     const posicao = document.getElementById("totemPosicao");
-    const acompanharLink = document.getElementById("totemAcompanharLink");
     const btnNovaSenha = document.getElementById("totemNovaSenha");
 
     let gerandoSenha = false;
@@ -29,7 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
             numero.textContent = senha.numero;
             posicao.textContent = senha.posicaoNaFila;
-            acompanharLink.href = `/acompanhar?numero=${encodeURIComponent(senha.numero)}`;
 
             selecao.classList.add("is-hidden");
             resultado.classList.remove("is-hidden");
