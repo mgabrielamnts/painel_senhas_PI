@@ -39,6 +39,7 @@
 
     <article class="public-ticket-card public-normal">
       <div class="public-ticket-label">ATENDIMENTO NORMAL</div>
+      <div>Na fila: <strong id="filaNormalTv">--</strong></div>
 
       <div id="displayNormal"
            class="public-ticket-number"
@@ -62,6 +63,7 @@
 
     <article class="public-ticket-card public-preferential">
       <div class="public-ticket-label">ATENDIMENTO PREFERENCIAL</div>
+      <div>Na fila: <strong id="filaPreferencialTv">--</strong></div>
 
       <div id="displayPreferential"
            class="public-ticket-number"
@@ -132,6 +134,8 @@
     const waitingNormal = document.getElementById("waitingNormal");
     const waitingPreferencial = document.getElementById("waitingPreferencial");
     const history = document.querySelector(".display-history-list");
+    const filaNormalTv = document.getElementById("filaNormalTv");
+    const filaPreferencialTv = document.getElementById("filaPreferencialTv");
 
     function numeroDaSenha(senha) {
       return senha && senha.numero ? senha.numero : "--";
@@ -207,6 +211,10 @@
         );
 
         atualizarHistorico(dados.historico);
+
+        // Atualiza a fila quando alguém retira uma senha, sem chamar o paciente.
+        filaNormalTv.textContent = dados.filaNormal ?? "--";
+        filaPreferencialTv.textContent = dados.filaPreferencial ?? "--";
 
       } catch (erro) {
         console.warn("Não foi possível atualizar o painel:", erro);

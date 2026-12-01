@@ -1,6 +1,7 @@
 package PainelSenhas.gerador.api;
 
 import PainelSenhas.gerador.service.GerenciadorSenhasService;
+import PainelSenhas.gerador.model.TipoSenha;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,6 +30,9 @@ public class PainelApiController {
         resposta.put("senhaNormalAtual", gerenciador.getSenhaNormalAtual());
         resposta.put("senhaPreferencialAtual", gerenciador.getSenhaPreferencialAtual());
         resposta.put("historico", gerenciador.getHistorico());
+        // Mostra também quantas pessoas ainda estão aguardando.
+        resposta.put("filaNormal", gerenciador.getTamanhoFila(TipoSenha.NORMAL));
+        resposta.put("filaPreferencial", gerenciador.getTamanhoFila(TipoSenha.PREFERENCIAL));
         return resposta;
     }
 }

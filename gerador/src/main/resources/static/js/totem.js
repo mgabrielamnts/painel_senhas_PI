@@ -8,7 +8,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const acompanharLink = document.getElementById("totemAcompanharLink");
     const btnNovaSenha = document.getElementById("totemNovaSenha");
 
+    let gerandoSenha = false;
+
     async function gerarSenha(tipo) {
+        // Evita gerar duas senhas se a pessoa tocar mais de uma vez.
+        if (gerandoSenha) return;
+        gerandoSenha = true;
+        botoes.forEach(botao => botao.disabled = true);
         try {
             const response = await fetch(`/api/senhas?tipo=${encodeURIComponent(tipo)}`, {
                 method: "POST",
@@ -31,6 +37,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (erro) {
             console.error(erro);
             alert("Não foi possível gerar a sua senha. Chame um atendente, por favor.");
+        } finally {
+            gerandoSenha = false;
+            botoes.forEach(botao => botao.disabled = false);
         }
     }
 

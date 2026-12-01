@@ -103,6 +103,31 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Atualiza a quantidade na fila mesmo quando a senha é retirada pelo celular.
+    let consultandoFila = false;
+    async function atualizarFilas() {
+        if (consultandoFila || [...buttons].some(botao => botao.disabled)) return;
+        consultandoFila = true;
+        try {
+            const resposta = await fetch("/api/painel", {
+                cache: "no-store",
+                headers: { "Accept": "application/json" }
+            });
+            if (!resposta.ok) return;
+            const dados = await resposta.json();
+            if ([...buttons].some(botao => botao.disabled)) return;
+            if (filaNormal) filaNormal.textContent = `${dados.filaNormal} na fila`;
+            if (filaPreferencial) filaPreferencial.textContent = `${dados.filaPreferencial} na fila`;
+        } catch (erro) {
+            console.warn("Não foi possível atualizar as filas:", erro);
+        } finally {
+            consultandoFila = false;
+        }
+    }
+
+    atualizarFilas();
+    setInterval(atualizarFilas, 1000);
+
     // Animação inicial da página.
     if (typeof gsap !== "undefined") {
         const intro = gsap.timeline({
