@@ -57,13 +57,13 @@
     <div class="stats-header">
         <span class="section-label">ESTATÍSTICA APLICADA</span>
         <h1>Estatísticas de atendimento</h1>
-        <p>Métricas calculadas em tempo real a partir das senhas já chamadas.</p>
+        <p>Métricas calculadas em tempo real a partir das senhas emitidas e dos atendimentos.</p>
     </div>
 
     <section class="stats-grid">
 
         <div class="stat-card">
-            <div class="stat-card-label">Senhas atendidas</div>
+            <div class="stat-card-label">Senhas chamadas</div>
             <div class="stat-card-value" id="statTotal" th:text="${estatisticas.totalAtendidas()}">0</div>
         </div>
 
@@ -91,17 +91,31 @@
             <div class="stat-card-sub">dispersão do tempo de espera</div>
         </div>
 
+        <div class="stat-card">
+            <div class="stat-card-label">Atendimentos concluídos</div>
+            <div class="stat-card-value" id="statConcluidas" th:text="${estatisticas.totalConcluidas()}">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-card-label">Tempo médio de atendimento</div>
+            <div class="stat-card-value" id="statAtendimento">—</div>
+            <div class="stat-card-sub">somente atendimentos concluídos</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-card-label">Desvio padrão de atendimento</div>
+            <div class="stat-card-value" id="statDesvioAtendimento">—</div>
+            <div class="stat-card-sub">dispersão da duração dos atendimentos</div>
+        </div>
     </section>
 
     <section class="stats-panel">
         <h2>Atendimentos por guichê</h2>
 
         <table class="stats-table" id="tabelaGuiches"
-               th:unless="${estatisticas.atendimentosPorGuiche().isEmpty()}">
+               th:classappend="${estatisticas.atendimentosPorGuiche().isEmpty()} ? 'is-hidden' : ''">
             <thead>
             <tr>
                 <th>Guichê</th>
-                <th>Senhas atendidas</th>
+                <th>Senhas chamadas</th>
             </tr>
             </thead>
             <tbody>
@@ -112,7 +126,7 @@
             </tbody>
         </table>
 
-        <p class="stats-empty" id="guichesVazio" th:if="${estatisticas.atendimentosPorGuiche().isEmpty()}">
+        <p class="stats-empty" id="guichesVazio" th:classappend="${!estatisticas.atendimentosPorGuiche().isEmpty()} ? 'is-hidden' : ''">
             Ainda não há nenhuma senha chamada para gerar estatísticas por guichê.
         </p>
     </section>
@@ -129,6 +143,32 @@
                           : 'sem dados ainda'}">—</span>
             </div>
         </div>
+    </section>
+
+    <section class="stats-panel">
+        <h2>Tempos por guichê</h2>
+        <div style="overflow-x:auto">
+            <table class="stats-table" id="metricasGuiche">
+                <thead><tr><th>Guichê</th><th>Concluídas</th><th>Espera média</th><th>Atendimento médio</th><th>Desvio da espera</th><th>Desvio do atendimento</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="stats-panel">
+        <h2>Tempos por setor</h2>
+        <div style="overflow-x:auto">
+            <table class="stats-table" id="metricasSetor">
+                <thead><tr><th>Setor</th><th>Concluídas</th><th>Espera média</th><th>Atendimento médio</th><th>Desvio da espera</th><th>Desvio do atendimento</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="stats-panel">
+        <h2>Taxa de chegada por tipo de senha</h2>
+        <p>Senhas emitidas nos últimos 60 minutos (senhas/hora), incluindo quem ainda aguarda.</p>
+        <div id="taxaChegada"></div>
     </section>
 
 </main>

@@ -251,6 +251,14 @@ public class GerenciadorSenhasService {
         return Collections.unmodifiableList(new ArrayList<>(registroAtendimentos));
     }
 
+    // Inclui as senhas que ainda aguardam, necessárias para a taxa de chegada.
+    public synchronized List<Senha> getRegistroSenhasEmitidas() {
+        List<Senha> emitidas = new ArrayList<>(registroAtendimentos);
+        emitidas.addAll(filaNormal);
+        emitidas.addAll(filaPreferencial);
+        return Collections.unmodifiableList(emitidas);
+    }
+
     public synchronized void resetar() {
         numeroNormal = 0;
         numeroPreferencial = 0;

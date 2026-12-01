@@ -4,6 +4,7 @@ import PainelSenhas.gerador.model.Senha;
 import PainelSenhas.gerador.model.TipoSenha;
 import PainelSenhas.gerador.service.GerenciadorSenhasService;
 
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,13 @@ public class EstatisticaService {
     }
 
     public EstatisticaResumo calcular() {
-        List<Senha> atendidas = gerenciador.getRegistroAtendimentos();
+        synchronized (gerenciador) {
+            return calcular(gerenciador.getRegistroAtendimentos(),
+                    gerenciador.getRegistroSenhasEmitidas(), LocalDateTime.now());
+        }
+    }
+
+    EstatisticaResumo calcular(List<Senha> atendidas, List<Senha> emitidas, LocalDateTime agora) {
 
         Map<Integer, Long> atendimentosPorGuiche = new TreeMap<>(
                 atendidas.stream()
@@ -54,14 +61,62 @@ public class EstatisticaService {
             tempoMedioEsperaPorTipo.put(tipo, media(temposDoTipo));
         }
 
+        List<Long> temposAtendimento = temposDeAtendimento(atendidas);
+        Double mediaAtendimento = media(temposAtendimento);
+
+        Map<Integer, EstatisticaResumo.MetricasGrupo> metricasPorGuiche = new TreeMap<>();
+        atendidas.stream().collect(Collectors.groupingBy(Senha::getGuiche))
+                .forEach((guiche, senhas) -> metricasPorGuiche.put(guiche, calcularGrupo(senhas)));
+
+        // Os cinco guichês atuais pertencem à recepção; ajustar se houver outros setores.
+        Map<String, EstatisticaResumo.MetricasGrupo> metricasPorSetor = new TreeMap<>();
+        atendidas.stream().collect(Collectors.groupingBy(senha -> setorDoGuiche(senha.getGuiche())))
+                .forEach((setor, senhas) -> metricasPorSetor.put(setor, calcularGrupo(senhas)));
+
+        // Taxa observada em uma janela móvel de uma hora, incluindo quem ainda aguarda.
+        Map<TipoSenha, Long> taxaChegadaPorHora = new EnumMap<>(TipoSenha.class);
+        for (TipoSenha tipo : TipoSenha.values()) {
+            long quantidade = emitidas.stream()
+                    .filter(senha -> senha.getTipo() == tipo)
+                    .filter(senha -> senha.getHoraGeracao().isAfter(agora.minusHours(1))
+                            && !senha.getHoraGeracao().isAfter(agora))
+                    .count();
+            taxaChegadaPorHora.put(tipo, quantidade);
+        }
+
         return new EstatisticaResumo(
                 atendidas.size(),
                 atendimentosPorGuiche,
                 mediaSenhasPorGuiche,
                 tempoMedioEsperaSegundos,
                 desvioPadraoEsperaSegundos,
-                tempoMedioEsperaPorTipo
+                tempoMedioEsperaPorTipo,
+                temposAtendimento.size(),
+                mediaAtendimento,
+                desvioPadrao(temposAtendimento, mediaAtendimento),
+                metricasPorGuiche,
+                metricasPorSetor,
+                taxaChegadaPorHora
         );
+    }
+
+    private String setorDoGuiche(int guiche) {
+        return guiche >= 1 && guiche <= 5 ? "Recepção" : "Não definido";
+    }
+
+    private EstatisticaResumo.MetricasGrupo calcularGrupo(List<Senha> senhas) {
+        List<Long> espera = temposDeEspera(senhas);
+        List<Long> atendimento = temposDeAtendimento(senhas);
+        Double mediaEspera = media(espera);
+        Double mediaAtendimento = media(atendimento);
+        return new EstatisticaResumo.MetricasGrupo(senhas.size(), atendimento.size(),
+                mediaEspera, mediaAtendimento,
+                desvioPadrao(espera, mediaEspera), desvioPadrao(atendimento, mediaAtendimento));
+    }
+
+    private List<Long> temposDeAtendimento(List<Senha> senhas) {
+        return senhas.stream().map(Senha::getTempoAtendimentoSegundos)
+                .filter(Objects::nonNull).collect(Collectors.toList());
     }
 
     private List<Long> temposDeEspera(List<Senha> senhas) {

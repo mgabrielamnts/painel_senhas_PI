@@ -24,6 +24,22 @@ public record EstatisticaResumo(
         double mediaSenhasPorGuiche,
         Double tempoMedioEsperaSegundos,
         Double desvioPadraoEsperaSegundos,
-        Map<TipoSenha, Double> tempoMedioEsperaPorTipo
+        Map<TipoSenha, Double> tempoMedioEsperaPorTipo,
+        long totalConcluidas,
+        Double tempoMedioAtendimentoSegundos,
+        Double desvioPadraoAtendimentoSegundos,
+        Map<Integer, MetricasGrupo> metricasPorGuiche,
+        Map<String, MetricasGrupo> metricasPorSetor,
+        Map<TipoSenha, Long> taxaChegadaPorHora
 ) {
+    // Indicadores de espera e atendimento por guichê ou setor.
+    public record MetricasGrupo(
+            long chamadas,
+            long concluidas,
+            Double esperaMediaSegundos,
+            Double atendimentoMedioSegundos,
+            Double desvioEsperaSegundos,
+            Double desvioAtendimentoSegundos
+    ) {
+    }
 }
