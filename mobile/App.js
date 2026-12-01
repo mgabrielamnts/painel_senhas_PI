@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { chaveHistorico, lerHistorico, guardarSenha, atualizarSenha } from "./src/historico.mjs";
 import { ActivityIndicator, NativeModules, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { atendimentoEncerrado, consultarSenha, enderecoInicial, mensagemStatus, normalizarEndereco, retirarSenha } from "./src/api.mjs";
@@ -29,10 +31,47 @@ function Painel() {
     const [senha, setSenha] = useState(null);
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState("");
+    const [historico, setHistorico] = useState([]);
+    const [carregado, setCarregado] = useState(false);
+    const [avisoHistorico, setAvisoHistorico] = useState("");
+    const listaRef = useRef([]);
+    const gravacoes = useRef(Promise.resolve());
     const trava = useRef(false);
     const versao = useRef(0);
 
-    async function executar(operacao) {
+    // Carrega somente o histórico desta unidade, salvo no próprio celular.
+    useEffect(() => {
+        let ativo = true;
+        setCarregado(false);
+        setAvisoHistorico("");
+        listaRef.current = [];
+        setHistorico([]);
+        if (!servidor) return;
+        const chave = chaveHistorico(servidor);
+        gravacoes.current.then(() => AsyncStorage.getItem(chave)).then(valor => {
+            if (!ativo) return;
+            listaRef.current = lerHistorico(valor);
+            setHistorico(listaRef.current);
+            setCarregado(true);
+        }).catch(() => {
+            if (ativo) setAvisoHistorico("Não foi possível ler o histórico salvo. Reabra o aplicativo.");
+        });
+        return () => { ativo = false; };
+    }, [servidor]);
+
+    function salvarLista(lista) {
+        if (!carregado || !servidor) return;
+        listaRef.current = lista;
+        setHistorico(lista);
+        const chave = chaveHistorico(servidor);
+        gravacoes.current = gravacoes.current.catch(() => {}).then(() =>
+            AsyncStorage.setItem(chave, JSON.stringify(lista))
+        ).catch(() => {
+            setAvisoHistorico("Não foi possível salvar o histórico neste dispositivo.");
+        });
+    }
+
+    async function executar(operacao, emitir = false) {
         if (trava.current) return;
         trava.current = true;
         setOcupado(true);
@@ -41,6 +80,7 @@ function Painel() {
         try {
             const resultado = await operacao();
             if (atual === versao.current) {
+                salvarLista(emitir ? guardarSenha(listaRef.current, resultado) : atualizarSenha(listaRef.current, resultado));
                 setSenha(resultado);
                 setNumero(resultado.numero);
                 setTela("senha");
@@ -91,6 +131,7 @@ function Painel() {
                 const dados = await consultarSenha(servidor, senha.numero);
                 if (ativo && atual === versao.current) {
                     setSenha(dados);
+                    salvarLista(atualizarSenha(listaRef.current, dados));
                     setErro("");
                 }
             } catch (e) {
@@ -100,6 +141,30 @@ function Painel() {
         const timer = setInterval(atualizar, 4000);
         return () => { ativo = false; clearInterval(timer); };
     }, [tela, servidor, senha?.numero, senha?.status]);
+
+    // Atualiza as senhas pessoais ao abrir a lista, sem gerar novas senhas.
+    useEffect(() => {
+        if (tela !== "historico" || !carregado || !servidor) return;
+        let ativo = true;
+        let consultando = false;
+        const atualizar = async () => {
+            if (!ativo || consultando || trava.current) return;
+            consultando = true;
+            const pendentes = listaRef.current.filter(s => !atendimentoEncerrado(s.status));
+            const respostas = await Promise.allSettled(pendentes.map(s => consultarSenha(servidor, s.numero)));
+            if (ativo && !trava.current) {
+                let lista = listaRef.current;
+                respostas.forEach(r => { if (r.status === "fulfilled") lista = atualizarSenha(lista, r.value); });
+                if (respostas.some(r => r.status === "fulfilled")) salvarLista(lista);
+                setErro(respostas.some(r => r.status === "rejected")
+                    ? "Algumas senhas não puderam ser atualizadas. Exibindo a última situação salva." : "");
+            }
+            consultando = false;
+        };
+        atualizar();
+        const timer = setInterval(atualizar, 4000);
+        return () => { ativo = false; clearInterval(timer); };
+    }, [tela, carregado, servidor]);
 
     return (
         <SafeAreaView style={styles.tela}>
@@ -116,9 +181,9 @@ function Painel() {
 
             {tela === "inicio" && (
                 <Pressable accessibilityRole="button" style={styles.consultaTopo} disabled={ocupado}
-                    onPress={() => abrirTela("consulta")}>
-                    <Text style={styles.consultaIcone}>⌕</Text>
-                    <Text style={styles.consultaTexto}>Já possui uma senha?</Text>
+                    onPress={() => abrirTela("historico")}>
+                    <Text style={styles.consultaIcone}>☷</Text>
+                    <Text style={styles.consultaTexto}>Minhas senhas</Text>
                     <Text style={styles.seta}>›</Text>
                 </Pressable>
             )}
@@ -134,6 +199,27 @@ function Painel() {
                             placeholder="http://192.168.1.10:8080" placeholderTextColor="#657a80" />
                         <Botao titulo="Salvar endereço" onPress={conectar} />
                         {!!servidor && <Botao titulo="Voltar" secundario onPress={voltar} />}
+                    </View>
+                ) : tela === "historico" ? (
+                    <View style={styles.cartao}>
+                        <Text style={styles.titulo}>Minhas senhas</Text>
+                        <Text style={styles.paragrafo}>Senhas retiradas neste aplicativo. Toque para acompanhar.</Text>
+                        {!carregado && !avisoHistorico && <ActivityIndicator color={COR} />}
+                        {carregado && historico.length === 0 && <Text style={styles.paragrafo}>Você ainda não retirou nenhuma senha neste aplicativo.</Text>}
+                        {historico.map(item => (
+                            <Pressable key={item.numero} accessibilityRole="button" disabled={ocupado}
+                                onPress={() => executar(() => consultarSenha(servidor, item.numero))}
+                                style={styles.itemHistorico}>
+                                <View style={{flex: 1, gap: 4}}>
+                                    <Text style={styles.numeroHistorico}>{item.numero}</Text>
+                                    <Text style={styles.paragrafo}>{item.tipo === "NORMAL" ? "Normal" : "Preferencial"}</Text>
+                                    <Text style={styles.situacaoHistorico}>{mensagemStatus(item)}</Text>
+                                </View>
+                                <Text style={styles.seta}>›</Text>
+                            </Pressable>
+                        ))}
+                        <Botao titulo="Consultar outra senha" secundario disabled={ocupado} onPress={() => abrirTela("consulta")} />
+                        <Botao titulo="Voltar ao início" secundario disabled={ocupado} onPress={voltar} />
                     </View>
                 ) : tela === "consulta" ? (
                     <View style={styles.cartao}>
@@ -162,14 +248,15 @@ function Painel() {
                         <Text style={styles.rotulo}>AUTOATENDIMENTO</Text>
                         <Text style={[styles.titulo, styles.centralizado]}>Bem-vindo!</Text>
                         <Text style={[styles.paragrafo, styles.centralizado]}>Selecione o tipo de atendimento para retirar sua senha.</Text>
-                        <Botao titulo="Atendimento normal" icone="●" descricao="Para o público em geral" destaque disabled={ocupado}
-                            onPress={() => executar(() => retirarSenha(servidor, "NORMAL"))} />
-                        <Botao titulo="Atendimento preferencial" icone="♿" descricao="Idosos, gestantes e pessoas com deficiência" destaque disabled={ocupado} secundario
-                            onPress={() => executar(() => retirarSenha(servidor, "PREFERENCIAL"))} />
+                        <Botao titulo="Atendimento normal" icone="👤" descricao="Para o público em geral" destaque disabled={ocupado || !carregado}
+                            onPress={() => executar(() => retirarSenha(servidor, "NORMAL"), true)} />
+                        <Botao titulo="Atendimento preferencial" icone="♿" descricao="Idosos, gestantes e pessoas com deficiência" destaque disabled={ocupado || !carregado} secundario
+                            onPress={() => executar(() => retirarSenha(servidor, "PREFERENCIAL"), true)} />
                     </View>
                 )}
                 {ocupado && <ActivityIndicator color={COR} size="large" />}
                 {!!erro && <Text accessibilityLiveRegion="polite" style={styles.erro}>{erro}</Text>}
+                {!!avisoHistorico && <Text accessibilityLiveRegion="polite" style={styles.erro}>{avisoHistorico}</Text>}
             </ScrollView>
             <Text style={styles.rodapeTela}>Vida+ Saúde • Atendimento</Text>
         </SafeAreaView>
@@ -214,6 +301,9 @@ const styles = StyleSheet.create({
     statusTexto: { color: "#164e40", textAlign: "center", fontWeight: "700", fontSize: 18 },
     dado: { color: "#14343c", fontSize: 17, fontWeight: "600" },
     rodape: { color: "#47646a", fontSize: 13 },
+    itemHistorico: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#d8e8ea", borderRadius: 12, padding: 14, backgroundColor: "#f6fafb" },
+    numeroHistorico: { color: COR, fontSize: 27, fontWeight: "800" },
+    situacaoHistorico: { color: "#164e40", fontSize: 14, fontWeight: "600" },
     rodapeTela: { color: "#47646a", fontSize: 12, textAlign: "center", padding: 12 },
     erro: { backgroundColor: "#fce8e6", color: "#862c22", padding: 13, borderRadius: 10 }
 });
