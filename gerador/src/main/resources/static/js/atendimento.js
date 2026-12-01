@@ -232,10 +232,6 @@ document.addEventListener("DOMContentLoaded", () => {
     buttons.forEach(button => {
         button.addEventListener("click", async () => {
             if (button.disabled || operacaoEmAndamento) return;
-            if (atendimentosEmAndamento[guiche.value]) {
-                alert("Finalize o atendimento atual do guichê primeiro.");
-                return;
-            }
 
             const tipo = button.dataset.tipo;
             const numeroGuiche = guiche.value;
@@ -261,7 +257,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
 
                 if (!response.ok) {
-                    throw new Error(response.status === 409 ? "Finalize o atendimento atual do guichê primeiro." : "Não foi possível chamar a senha. Tente novamente.");
+                    throw new Error(response.status === 409 ? "Não há pacientes aguardando nesta fila." : "Não foi possível chamar a senha. Tente novamente.");
                 }
 
                 const dados = await response.json();

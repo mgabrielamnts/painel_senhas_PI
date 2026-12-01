@@ -29,8 +29,6 @@ class FinalizacaoAtendimentoTest {
         var proxima = gerenciador.gerarSenha(TipoSenha.NORMAL);
         atendimento.chamar(1, TipoSenha.NORMAL);
 
-        // Não chama outra senha enquanto o guichê estiver ocupado.
-        assertThrows(ResponseStatusException.class, () -> atendimento.chamar(1, TipoSenha.NORMAL));
         assertEquals(1, gerenciador.getTamanhoFila(TipoSenha.NORMAL));
         assertThrows(ResponseStatusException.class, () -> atendimento.finalizar(2, senha.getNumero()));
         assertThrows(ResponseStatusException.class, () -> atendimento.finalizar(1, proxima.getNumero()));
@@ -45,6 +43,38 @@ class FinalizacaoAtendimentoTest {
 
         atendimento.chamar(1, TipoSenha.NORMAL);
         assertEquals(proxima.getNumero(), gerenciador.getSenhaNormalAtual().getNumero());
+    }
+
+    @Test
+    void deveFinalizarAnteriorAoChamarProximaDeQualquerTipo() {
+        var primeira = gerenciador.gerarSenha(TipoSenha.NORMAL);
+        var segunda = gerenciador.gerarSenha(TipoSenha.PREFERENCIAL);
+        var outra = gerenciador.gerarSenha(TipoSenha.NORMAL);
+        atendimento.chamar(1, TipoSenha.NORMAL);
+        atendimento.chamar(2, TipoSenha.NORMAL);
+
+        atendimento.chamar(1, TipoSenha.PREFERENCIAL);
+        assertEquals(StatusSenha.ATENDIDA, primeira.getStatus());
+        assertNotNull(primeira.getTempoAtendimentoSegundos());
+        assertEquals(StatusSenha.EM_ATENDIMENTO, segunda.getStatus());
+        assertEquals(StatusSenha.EM_ATENDIMENTO, outra.getStatus());
+        assertEquals(outra.getNumero(), gerenciador.getSenhaNormalAtual().getNumero());
+        assertEquals(segunda.getNumero(), gerenciador.getSenhaPreferencialAtual().getNumero());
+        assertEquals(3, gerenciador.getHistorico().size());
+    }
+
+    @Test
+    void naoDeveCriarSenhaNemEncerrarAtendimentoComFilaVazia() {
+        var senha = gerenciador.gerarSenha(TipoSenha.NORMAL);
+        atendimento.chamar(1, TipoSenha.NORMAL);
+        var erro = assertThrows(ResponseStatusException.class, () -> atendimento.chamar(1, TipoSenha.NORMAL));
+        assertEquals(409, erro.getStatusCode().value());
+        assertEquals(StatusSenha.EM_ATENDIMENTO, senha.getStatus());
+        assertEquals(1, gerenciador.getHistorico().size());
+        assertThrows(ResponseStatusException.class, () -> atendimento.chamar(2, TipoSenha.PREFERENCIAL));
+        assertEquals(1, gerenciador.getHistorico().size());
+        atendimento.finalizar(1, senha.getNumero());
+        assertEquals(StatusSenha.ATENDIDA, senha.getStatus());
     }
 
     @Test

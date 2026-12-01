@@ -28,8 +28,7 @@ public class AtendimentoApiController {
 
     /**
      * Chama a próxima senha da fila de espera do tipo informado para o
-     * guichê indicado (ou gera e chama na hora, se não houver ninguém
-     * esperando no totem).
+     * guichê indicado, finalizando automaticamente o atendimento anterior.
      */
     @PostMapping("/chamar")
     public Map<String, Object> chamar(

@@ -74,21 +74,23 @@ public class GerenciadorSenhasService {
 
     /**
      * Chama a próxima senha da fila de espera do tipo informado.
-     * Se não houver ninguém esperando (ex.: atendente chamando direto,
-     * sem ninguém ter passado pelo totem), gera uma senha na hora e já
-     * a chama — mantém o fluxo simples funcionando mesmo sem autoatendimento.
+     * Finaliza a senha anterior do mesmo guichê quando há uma próxima
+     * senha para chamar. Se a fila estiver vazia, não altera o atendimento.
      */
     public synchronized Senha chamarProxima(TipoSenha tipo, int guiche) {
         validarGuiche(guiche);
-        // Cada guichê precisa finalizar o atendimento antes de chamar outro paciente.
-        if (buscarAtendimentoAtual(guiche) != null) {
-            throw new IllegalStateException("Finalize o atendimento atual do guichê primeiro.");
-        }
-        Senha senha = getFila(tipo).poll();
+        Senha senha = getFila(tipo).peek();
 
         if (senha == null) {
-            senha = criarNovaSenha(tipo);
+            throw new IllegalStateException("Não há pacientes aguardando nesta fila.");
         }
+
+        // Ao chamar o próximo paciente, encerra o anterior do mesmo guichê.
+        Senha anterior = buscarAtendimentoAtual(guiche);
+        if (anterior != null) {
+            finalizarAtendimento(guiche, anterior.getNumero());
+        }
+        getFila(tipo).poll();
 
         senha.marcarComoChamada(guiche);
 
