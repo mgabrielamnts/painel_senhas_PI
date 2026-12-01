@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, NativeModules, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { atendimentoEncerrado, consultarSenha, mensagemStatus, normalizarEndereco, retirarSenha } from "./src/api.mjs";
+import { atendimentoEncerrado, consultarSenha, enderecoInicial, mensagemStatus, normalizarEndereco, retirarSenha } from "./src/api.mjs";
 
 const COR = "#087f8c";
 
@@ -16,8 +16,13 @@ function Botao({ titulo, descricao, onPress, disabled, secundario = false }) {
 }
 
 function Painel() {
-    const [endereco, setEndereco] = useState(process.env.EXPO_PUBLIC_API_URL || "");
-    const [servidor, setServidor] = useState("");
+    const [enderecoPadrao] = useState(() => {
+        const origem = NativeModules.SourceCode;
+        const urlBundle = origem?.getConstants?.()?.scriptURL || origem?.scriptURL;
+        return enderecoInicial(process.env.EXPO_PUBLIC_API_URL, urlBundle);
+    });
+    const [endereco, setEndereco] = useState(enderecoPadrao);
+    const [servidor, setServidor] = useState(enderecoPadrao);
     const [numero, setNumero] = useState("");
     const [senha, setSenha] = useState(null);
     const [ocupado, setOcupado] = useState(false);
@@ -94,7 +99,7 @@ function Painel() {
                 {!servidor ? (
                     <View style={styles.cartao}>
                         <Text style={styles.titulo}>Conectar ao painel</Text>
-                        <Text style={styles.paragrafo}>Informe o endereço do servidor da unidade. O celular e o computador devem estar na mesma rede.</Text>
+                        <Text style={styles.paragrafo}>Configuração da unidade: informe o endereço do servidor apenas se a conexão automática não estiver disponível.</Text>
                         <TextInput accessibilityLabel="Endereço do servidor" style={styles.input} value={endereco}
                             onChangeText={setEndereco} autoCapitalize="none" autoCorrect={false} keyboardType="url"
                             placeholder="http://192.168.1.10:8080" placeholderTextColor="#657a80" />
@@ -127,7 +132,7 @@ function Painel() {
                             <Botao titulo="Acompanhar senha" disabled={ocupado} onPress={() => executar(() => consultarSenha(servidor, numero))} />
                         </View>
                         <Pressable disabled={ocupado} onPress={() => { voltar(); setServidor(""); }}>
-                            <Text style={styles.link}>Alterar endereço do servidor</Text>
+                            <Text style={styles.link}>Configurações da unidade</Text>
                         </Pressable>
                     </>
                 )}

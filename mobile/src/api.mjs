@@ -7,6 +7,25 @@ export function normalizarEndereco(valor) {
     return endereco;
 }
 
+// Na rede local, o servidor Java usa o mesmo computador do Expo, na porta 8080.
+// Um endereço configurado pelo responsável tem prioridade sobre a detecção.
+export function enderecoInicial(configurado, urlBundle) {
+    if (configurado && configurado.trim()) {
+        try { return normalizarEndereco(configurado); } catch { return ""; }
+    }
+    const host = /^(?:https?|exps?):\/\/(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(urlBundle || "")?.[1];
+    if (!host) return "";
+    // Não tenta conectar automaticamente ao domínio de um túnel do Expo.
+    const partes = host.split(".").map(Number);
+    const ipv4 = partes.length === 4 && partes.every(n => Number.isInteger(n) && n >= 0 && n <= 255);
+    const local = host === "localhost" || host.endsWith(".local") || (ipv4 &&
+        (partes[0] === 10 || partes[0] === 127 ||
+        (partes[0] === 192 && partes[1] === 168) ||
+        (partes[0] === 172 && partes[1] >= 16 && partes[1] <= 31)));
+    if (!local) return "";
+    return "http://" + host + ":8080";
+}
+
 export function normalizarNumero(valor) {
     const numero = valor.trim().toUpperCase();
     if (!/^[NP]\d{3,}$/.test(numero)) throw new Error("Informe uma senha válida, como N001 ou P001.");

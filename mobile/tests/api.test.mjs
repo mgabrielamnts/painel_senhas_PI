@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizarEndereco, normalizarNumero, retirarSenha, consultarSenha, atendimentoEncerrado, mensagemStatus } from "../src/api.mjs";
+import { normalizarEndereco, normalizarNumero, retirarSenha, consultarSenha, enderecoInicial, atendimentoEncerrado, mensagemStatus } from "../src/api.mjs";
 
 const base = "http://192.168.1.10:8080";
 test("normaliza o servidor e o número da senha", () => {
@@ -40,4 +40,12 @@ test("traduz os status do atendimento e identifica a conclusão", () => {
 test("trata senha inexistente e falha de conexão", async () => {
     await assert.rejects(consultarSenha(base, "N001", async () => ({ status: 404, ok: false })), /Senha não encontrada/);
     await assert.rejects(consultarSenha(base, "N001", async () => { throw new TypeError("Network error"); }), /Não foi possível conectar/);
+});
+
+test("identifica automaticamente o servidor na rede local", () => {
+    assert.equal(enderecoInicial("", "http://192.168.100.143:8081/index.bundle?platform=android"), "http://192.168.100.143:8080");
+    assert.equal(enderecoInicial("", "exp://10.0.0.7:8081"), "http://10.0.0.7:8080");
+    assert.equal(enderecoInicial("https://painel.exemplo.com", "http://192.168.100.143:8081/index.bundle"), "https://painel.exemplo.com");
+    assert.equal(enderecoInicial("", "https://expo.exemplo.com/index.bundle"), "");
+    assert.equal(enderecoInicial("", ""), "");
 });
