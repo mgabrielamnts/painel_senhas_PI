@@ -26,3 +26,7 @@ jobs:
           cache-dependency-path: gerador/pom.xml
       # Executa os testes antes de integrar as mudanças.
       - run: mvn -B test
+
+      # Testa o servidor HTTP real com banco isolado e reinício do processo.
+      - run: mvn -B package -DskipTests
+      - run: python3 tests/http_carga.py
