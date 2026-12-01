@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#087f8c">
+
+    <title>Estatísticas | Vida+ Saúde</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<!--
+    ESTATÍSTICA APLICADA
+
+    Métricas calculadas por EstatisticaService a partir do registro de
+    atendimentos do Singleton: total atendido, média de senhas por
+    guichê, tempo médio de espera e seu desvio padrão, e o tempo médio
+    de espera separado por tipo de senha.
+-->
+<body class="app-body">
+
+<div class="background-glow glow-one"></div>
+<div class="background-glow glow-two"></div>
+
+<header class="topbar">
+    <div class="container-fluid px-4 px-lg-5">
+        <div class="d-flex align-items-center justify-content-between">
+
+            <a href="/" class="brand">
+                <div class="brand-icon"><span>+</span></div>
+                <div>
+                    <strong>VIDA+</strong>
+                    <small>SAÚDE</small>
+                </div>
+            </a>
+
+            <div class="topbar-actions">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    Painel de gestão
+                </div>
+
+                <a href="/atendimento" class="btn-back">← Voltar</a>
+            </div>
+
+        </div>
+    </div>
+</header>
+
+<main class="stats-main">
+
+    <div class="stats-header">
+        <span class="section-label">ESTATÍSTICA APLICADA</span>
+        <h1>Estatísticas de atendimento</h1>
+        <p>Métricas calculadas em tempo real a partir das senhas já chamadas.</p>
+    </div>
+
+    <section class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-card-label">Senhas atendidas</div>
+            <div class="stat-card-value" id="statTotal" th:text="${estatisticas.totalAtendidas()}">0</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-card-label">Média por guichê</div>
+            <div class="stat-card-value" id="statMedia"
+                 th:text="${#numbers.formatDecimal(estatisticas.mediaSenhasPorGuiche(), 1, 1)}">0,0</div>
+            <div class="stat-card-sub">senhas / guichê em uso</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-card-label">Tempo médio de espera</div>
+            <div class="stat-card-value" id="statTempoMedio"
+                 th:text="${estatisticas.tempoMedioEsperaSegundos() != null
+                     ? #numbers.formatDecimal(estatisticas.tempoMedioEsperaSegundos(), 1, 0) + 's'
+                     : '—'}">—</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-card-label">Desvio padrão</div>
+            <div class="stat-card-value" id="statDesvio"
+                 th:text="${estatisticas.desvioPadraoEsperaSegundos() != null
+                     ? #numbers.formatDecimal(estatisticas.desvioPadraoEsperaSegundos(), 1, 1) + 's'
+                     : '—'}">—</div>
+            <div class="stat-card-sub">dispersão do tempo de espera</div>
+        </div>
+
+    </section>
+
+    <section class="stats-panel">
+        <h2>Atendimentos por guichê</h2>
+
+        <table class="stats-table" id="tabelaGuiches"
+               th:unless="${estatisticas.atendimentosPorGuiche().isEmpty()}">
+            <thead>
+            <tr>
+                <th>Guichê</th>
+                <th>Senhas atendidas</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="entrada : ${estatisticas.atendimentosPorGuiche()}">
+                <td th:text="'Guichê ' + ${entrada.key}">Guichê 01</td>
+                <td th:text="${entrada.value}">0</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <p class="stats-empty" id="guichesVazio" th:if="${estatisticas.atendimentosPorGuiche().isEmpty()}">
+            Ainda não há nenhuma senha chamada para gerar estatísticas por guichê.
+        </p>
+    </section>
+
+    <section class="stats-panel">
+        <h2>Tempo médio de espera por tipo de senha</h2>
+
+        <div id="statsPorTipo">
+            <div class="stats-tipo-row" th:each="entrada : ${estatisticas.tempoMedioEsperaPorTipo()}">
+                <span class="stats-tipo-nome" th:text="${entrada.key}">NORMAL</span>
+                <span class="stats-tipo-valor"
+                      th:text="${entrada.value != null
+                          ? #numbers.formatDecimal(entrada.value, 1, 0) + 's'
+                          : 'sem dados ainda'}">—</span>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<script th:src="@{/js/estatisticas.js}"></script>
+
+</body>
+</html>

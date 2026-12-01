@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#087f8c">
+
+    <title>Acompanhar senha | Vida+ Saúde</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<!--
+    TELA MOBILE Nº 2 — ACOMPANHAMENTO DE SENHA
+
+    Pensada para abrir no celular do próprio paciente (ex.: ao tocar em
+    "Acompanhar pelo celular" no totem, ou lendo um QR Code). Faz polling
+    na API REST a cada poucos segundos para mostrar a posição na fila em
+    tempo real, sem precisar ficar de pé olhando o painel da recepção.
+-->
+<body class="app-body">
+
+<div class="background-glow glow-one"></div>
+<div class="background-glow glow-two"></div>
+
+<header class="topbar">
+    <div class="container-fluid px-4 px-lg-5">
+        <div class="d-flex align-items-center justify-content-between">
+
+            <a href="/" class="brand">
+                <div class="brand-icon"><span>+</span></div>
+                <div>
+                    <strong>VIDA+</strong>
+                    <small>SAÚDE</small>
+                </div>
+            </a>
+
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                Acompanhamento
+            </div>
+
+        </div>
+    </div>
+</header>
+
+<main class="acompanhar-main">
+
+    <div class="acompanhar-intro">
+        <span class="hero-badge reveal"><span>●</span> Minha senha</span>
+        <h1>Acompanhe sua senha</h1>
+        <p>Digite o número da sua senha para ver a posição na fila em tempo real.</p>
+    </div>
+
+    <form id="acompanharForm" class="acompanhar-form">
+        <input type="text"
+               id="numeroInput"
+               th:value="${numero}"
+               placeholder="Ex.: N004"
+               maxlength="10"
+               autocomplete="off"
+               required>
+        <button type="submit">Buscar</button>
+    </form>
+
+    <div id="acompanharCard" class="acompanhar-card is-hidden">
+
+        <div id="acompanharNumero" class="acompanhar-numero">--</div>
+
+        <div id="acompanharStatus" class="acompanhar-status">
+            <span class="acompanhar-status-dot"></span>
+            <span id="acompanharStatusTexto">--</span>
+        </div>
+
+        <div class="acompanhar-detalhes">
+            <div class="acompanhar-detalhe">
+                <span>Tipo</span>
+                <strong id="acompanharTipo">--</strong>
+            </div>
+            <div class="acompanhar-detalhe" id="acompanharPosicaoBox">
+                <span>Posição na fila</span>
+                <strong id="acompanharPosicao">--</strong>
+            </div>
+            <div class="acompanhar-detalhe is-hidden" id="acompanharGuicheBox">
+                <span>Guichê</span>
+                <strong id="acompanharGuiche">--</strong>
+            </div>
+            <div class="acompanhar-detalhe">
+                <span>Tempo decorrido</span>
+                <strong id="acompanharTempo">--</strong>
+            </div>
+        </div>
+
+    </div>
+
+    <p id="acompanharVazio" class="acompanhar-empty">
+        Nenhuma senha buscada ainda.
+    </p>
+
+    <p id="acompanharErro" class="acompanhar-erro is-hidden">
+        Não encontramos essa senha. Confira o número e tente novamente.
+    </p>
+
+</main>
+
+<script th:src="@{/js/acompanhar.js}"></script>
+
+</body>
+</html>

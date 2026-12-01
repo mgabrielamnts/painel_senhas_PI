@@ -1,0 +1,208 @@
+package PainelSenhas.gerador.service;
+
+import PainelSenhas.gerador.factory.SenhaFactory;
+import PainelSenhas.gerador.factory.SenhaFactoryProvider;
+import PainelSenhas.gerador.model.Senha;
+import PainelSenhas.gerador.model.StatusSenha;
+import PainelSenhas.gerador.model.TipoSenha;
+import lombok.Getter;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Queue;
+
+/**
+ * Singleton responsável por orquestrar todo o ciclo de vida das senhas:
+ * geração (delegada à {@link SenhaFactoryProvider}, Factory Method),
+ * fila de espera de cada tipo e chamada pelo atendente.
+ * <p>
+ * É a única instância do sistema que guarda esse estado — tanto a tela de
+ * atendimento quanto o painel público e o totem de autoatendimento
+ * conversam com o mesmo objeto, garantido pelo padrão Singleton.
+ */
+public class GerenciadorSenhasService {
+
+    private static GerenciadorSenhasService instancia;
+
+    private int numeroNormal;
+    private int numeroPreferencial;
+
+    @Getter
+    private Senha senhaAtual;
+
+    @Getter
+    private Senha senhaNormalAtual;
+
+    @Getter
+    private Senha senhaPreferencialAtual;
+
+    // Filas de espera: quem retirou senha no totem e ainda não foi chamado.
+    private final Queue<Senha> filaNormal = new LinkedList<>();
+    private final Queue<Senha> filaPreferencial = new LinkedList<>();
+
+    // Histórico exibido nas telas (só as últimas chamadas).
+    private final List<Senha> historico = new ArrayList<>();
+
+    // Registro completo de todas as senhas já chamadas, usado apenas
+    // para os cálculos estatísticos (não tem limite de tamanho).
+    private final List<Senha> registroAtendimentos = new ArrayList<>();
+
+    private GerenciadorSenhasService() {
+    }
+
+    public static synchronized GerenciadorSenhasService getInstancia() {
+        if (instancia == null) {
+            instancia = new GerenciadorSenhasService();
+        }
+        return instancia;
+    }
+
+    /**
+     * Gera uma nova senha e a coloca na fila de espera do seu tipo.
+     * Usado pelo totem de autoatendimento: o paciente retira a senha
+     * mas ela só é chamada depois, pelo atendente.
+     */
+    public synchronized Senha gerarSenha(TipoSenha tipo) {
+        Senha senha = criarNovaSenha(tipo);
+        getFila(tipo).add(senha);
+        return senha;
+    }
+
+    /**
+     * Chama a próxima senha da fila de espera do tipo informado.
+     * Se não houver ninguém esperando (ex.: atendente chamando direto,
+     * sem ninguém ter passado pelo totem), gera uma senha na hora e já
+     * a chama — mantém o fluxo simples funcionando mesmo sem autoatendimento.
+     */
+    public synchronized Senha chamarProxima(TipoSenha tipo, int guiche) {
+        Senha senha = getFila(tipo).poll();
+
+        if (senha == null) {
+            senha = criarNovaSenha(tipo);
+        }
+
+        senha.marcarComoChamada(guiche);
+
+        senhaAtual = senha;
+
+        if (tipo == TipoSenha.NORMAL) {
+            senhaNormalAtual = senha;
+        } else {
+            senhaPreferencialAtual = senha;
+        }
+
+        historico.add(0, senha);
+        if (historico.size() > 20) {
+            historico.remove(historico.size() - 1);
+        }
+
+        registroAtendimentos.add(senha);
+
+        return senha;
+    }
+
+    private Senha criarNovaSenha(TipoSenha tipo) {
+        int numero = (tipo == TipoSenha.NORMAL) ? ++numeroNormal : ++numeroPreferencial;
+
+        SenhaFactory factory = SenhaFactoryProvider.getFactory(tipo);
+
+        return factory.criarSenha(numero);
+    }
+
+    /**
+     * @return quantas senhas daquele tipo estão aguardando na fila
+     * (contando a mais recente retirada).
+     */
+    public synchronized int getTamanhoFila(TipoSenha tipo) {
+        return getFila(tipo).size();
+    }
+
+    /**
+     * @return a posição (1 = próxima a ser chamada) da senha com esse
+     * número dentro da fila de espera do tipo, ou 0 se ela não estiver
+     * mais na fila (já foi chamada, ou o número não existe).
+     */
+    public synchronized int getPosicaoNaFila(TipoSenha tipo, String numero) {
+        int posicao = 1;
+
+        for (Senha senha : getFila(tipo)) {
+            if (senha.getNumero().equals(numero)) {
+                return posicao;
+            }
+            posicao++;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Procura uma senha pelo número, em qualquer fase do atendimento:
+     * ainda na fila de espera (de qualquer tipo) ou já chamada. É a consulta
+     * usada pela tela mobile de acompanhamento, para o paciente saber a
+     * posição na fila sem precisar perguntar ao atendente.
+     *
+     * @return os dados da senha encontrada, ou {@code null} se o número
+     * não existir (ou já tiver sido apagado por um {@link #resetar()}).
+     */
+    public synchronized ConsultaSenha consultarSenha(String numero) {
+        for (TipoSenha tipo : TipoSenha.values()) {
+            int posicao = getPosicaoNaFila(tipo, numero);
+            if (posicao > 0) {
+                Senha senha = getFila(tipo).stream()
+                        .filter(s -> s.getNumero().equals(numero))
+                        .findFirst()
+                        .orElse(null);
+
+                long tempoDecorrido = senha != null ? senha.getTempoDecorridoSegundos() : 0L;
+
+                return new ConsultaSenha(numero, tipo, StatusSenha.AGUARDANDO, null, posicao, tempoDecorrido);
+            }
+        }
+
+        for (int i = registroAtendimentos.size() - 1; i >= 0; i--) {
+            Senha senha = registroAtendimentos.get(i);
+            if (senha.getNumero().equals(numero)) {
+                return new ConsultaSenha(
+                        senha.getNumero(),
+                        senha.getTipo(),
+                        senha.getStatus(),
+                        senha.getGuiche(),
+                        0,
+                        senha.getTempoEsperaSegundos()
+                );
+            }
+        }
+
+        return null;
+    }
+
+    private Queue<Senha> getFila(TipoSenha tipo) {
+        return tipo == TipoSenha.NORMAL ? filaNormal : filaPreferencial;
+    }
+
+    public List<Senha> getHistorico() {
+        return Collections.unmodifiableList(historico);
+    }
+
+    /**
+     * @return todas as senhas já chamadas desde o último reset, para uso
+     * exclusivo da camada de estatística.
+     */
+    public synchronized List<Senha> getRegistroAtendimentos() {
+        return Collections.unmodifiableList(new ArrayList<>(registroAtendimentos));
+    }
+
+    public synchronized void resetar() {
+        numeroNormal = 0;
+        numeroPreferencial = 0;
+        senhaAtual = null;
+        senhaNormalAtual = null;
+        senhaPreferencialAtual = null;
+        filaNormal.clear();
+        filaPreferencial.clear();
+        historico.clear();
+        registroAtendimentos.clear();
+    }
+}

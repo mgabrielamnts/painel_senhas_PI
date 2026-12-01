@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#087f8c">
+
+    <title>Retirar senha | Vida+ Saúde</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<!--
+    TELA MOBILE Nº 1 — TOTEM DE AUTOATENDIMENTO
+
+    Pensada para rodar em tablet, fixado na recepção: o paciente toca no
+    tipo de senha e o próprio sistema a gera, sem precisar de um atendente
+    para isso. Layout touch-first (botões grandes, sem textos pequenos,
+    sem hover — tudo pensado para toque).
+-->
+<body class="app-body">
+
+<div class="background-glow glow-one"></div>
+<div class="background-glow glow-two"></div>
+
+<header class="topbar">
+    <div class="container-fluid px-4 px-lg-5">
+        <div class="d-flex align-items-center justify-content-between">
+
+            <a href="/" class="brand">
+                <div class="brand-icon"><span>+</span></div>
+                <div>
+                    <strong>VIDA+</strong>
+                    <small>SAÚDE</small>
+                </div>
+            </a>
+
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                Totem de autoatendimento
+            </div>
+
+        </div>
+    </div>
+</header>
+
+<main class="totem-main">
+
+    <!-- ===================== SELEÇÃO DO TIPO ===================== -->
+
+    <section id="totemSelecao">
+
+        <h1 class="totem-title">Qual senha você precisa?</h1>
+        <p class="totem-subtitle">Toque em uma das opções para retirar sua senha.</p>
+
+        <div class="totem-options">
+
+            <button type="button" class="totem-option-btn totem-option-normal" data-tipo="NORMAL">
+                <span class="totem-option-icon">👤</span>
+                <span class="totem-option-label">Atendimento Normal</span>
+                <span class="totem-option-desc">Para o público em geral</span>
+            </button>
+
+            <button type="button" class="totem-option-btn totem-option-preferential" data-tipo="PREFERENCIAL">
+                <span class="totem-option-icon">♿</span>
+                <span class="totem-option-label">Atendimento Preferencial</span>
+                <span class="totem-option-desc">Idosos, gestantes e PCD</span>
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- ===================== SENHA GERADA ===================== -->
+
+    <section id="totemResultado" class="totem-result is-hidden">
+
+        <span class="totem-result-label">Sua senha é</span>
+
+        <div id="totemNumero" class="totem-result-numero">--</div>
+
+        <p class="totem-result-posicao">
+            Posição na fila: <strong id="totemPosicao">--</strong>
+        </p>
+
+        <div class="totem-result-actions">
+            <a id="totemAcompanharLink" href="/acompanhar" class="totem-btn totem-btn-primary">
+                📱 Acompanhar pelo celular
+            </a>
+            <button type="button" id="totemNovaSenha" class="totem-btn totem-btn-ghost">
+                Retirar outra senha
+            </button>
+        </div>
+
+        <p class="totem-qr-hint">
+            Guarde o número da sua senha — ela também aparecerá no painel
+            de chamadas assim que for a sua vez.
+        </p>
+
+    </section>
+
+</main>
+
+<script th:src="@{/js/totem.js}"></script>
+
+</body>
+</html>
