@@ -47,7 +47,7 @@ export async function requisitar(endereco, caminho, metodo = "GET", fetcher = fe
         return await resposta.json();
     } catch (erro) {
         if (erro.name === "AbortError" || erro instanceof TypeError) {
-            throw new Error("Não foi possível conectar ao servidor. Confira o IP e a rede Wi-Fi.");
+            throw new Error("Não foi possível conectar ao servidor. Verifique se o painel está ligado e se o celular está na mesma rede Wi-Fi.");
         }
         throw erro;
     } finally {
