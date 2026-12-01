@@ -24,10 +24,24 @@ public class Senha {
     private LocalDateTime horaFinalizacao;
 
     public Senha(String numero, TipoSenha tipo) {
+        this(numero, tipo, StatusSenha.AGUARDANDO, 0, LocalDateTime.now(), null, null);
+    }
+
+    // Reconstrói uma senha salva sem alterar seus horários originais.
+    private Senha(String numero, TipoSenha tipo, StatusSenha status, int guiche,
+                  LocalDateTime horaGeracao, LocalDateTime horaChamada, LocalDateTime horaFinalizacao) {
         this.numero = numero;
         this.tipo = tipo;
-        this.status = StatusSenha.AGUARDANDO;
-        this.horaGeracao = LocalDateTime.now();
+        this.status = status;
+        this.guiche = guiche;
+        this.horaGeracao = horaGeracao;
+        this.horaChamada = horaChamada;
+        this.horaFinalizacao = horaFinalizacao;
+    }
+
+    public static Senha restaurar(String numero, TipoSenha tipo, StatusSenha status, int guiche,
+                                  LocalDateTime horaGeracao, LocalDateTime horaChamada, LocalDateTime horaFinalizacao) {
+        return new Senha(numero, tipo, status, guiche, horaGeracao, horaChamada, horaFinalizacao);
     }
 
     /**

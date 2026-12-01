@@ -1,0 +1,4 @@
+/dados/
+/target/
+*.mv.db
+*.trace.db

@@ -6,6 +6,8 @@ import PainelSenhas.gerador.model.Senha;
 import PainelSenhas.gerador.model.StatusSenha;
 import PainelSenhas.gerador.model.TipoSenha;
 import lombok.Getter;
+import PainelSenhas.gerador.repository.RepositorioSenhas;
+import java.nio.file.Path;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,6 +29,7 @@ import java.util.Queue;
 public class GerenciadorSenhasService {
 
     private static GerenciadorSenhasService instancia;
+    private RepositorioSenhas repositorio;
 
     private int numeroNormal;
     private int numeroPreferencial;
@@ -54,6 +57,61 @@ public class GerenciadorSenhasService {
     private GerenciadorSenhasService() {
     }
 
+    // Construtor usado nos testes de recuperação, com um banco temporário.
+    GerenciadorSenhasService(Path caminhoBanco) {
+        configurarPersistencia(caminhoBanco);
+    }
+
+    public synchronized void configurarPersistencia(Path caminhoBanco) {
+        RepositorioSenhas novoRepositorio = new RepositorioSenhas(caminhoBanco);
+        var registros = novoRepositorio.carregar();
+        repositorio = novoRepositorio;
+        restaurarRegistros(registros);
+    }
+
+    private void restaurarRegistros(List<RepositorioSenhas.Registro> registros) {
+        limparMemoria();
+        for (var registro : registros) {
+            Senha senha = registro.senha();
+            if (senha.getTipo() == TipoSenha.NORMAL) {
+                numeroNormal = Math.max(numeroNormal, registro.sequencial());
+            } else {
+                numeroPreferencial = Math.max(numeroPreferencial, registro.sequencial());
+            }
+            if (senha.getStatus() == StatusSenha.AGUARDANDO) {
+                getFila(senha.getTipo()).add(senha);
+            } else if (registro.ordemChamada() > 0) {
+                registroAtendimentos.add(senha);
+                historico.add(0, senha);
+                if (historico.size() > 20) historico.remove(historico.size() - 1);
+            }
+        }
+        atualizarSenhasAtuais();
+    }
+
+    // Salva as senhas alteradas na mesma transação, inclusive a troca de paciente.
+    private void persistir(Senha... senhas) {
+        if (repositorio == null) return;
+        List<RepositorioSenhas.Registro> registros = new ArrayList<>();
+        for (Senha senha : senhas) {
+            if (senha == null) continue;
+            int sequencial = Integer.parseInt(senha.getNumero().substring(1));
+            int ordemChamada = registroAtendimentos.indexOf(senha) + 1;
+            registros.add(new RepositorioSenhas.Registro(senha, sequencial, ordemChamada));
+        }
+        try {
+            repositorio.salvar(registros);
+        } catch (RuntimeException erro) {
+            // Se a gravação falhar, recupera o último estado confirmado no banco.
+            try {
+                restaurarRegistros(repositorio.carregar());
+            } catch (RuntimeException recuperacao) {
+                erro.addSuppressed(recuperacao);
+            }
+            throw erro;
+        }
+    }
+
     public static synchronized GerenciadorSenhasService getInstancia() {
         if (instancia == null) {
             instancia = new GerenciadorSenhasService();
@@ -69,6 +127,7 @@ public class GerenciadorSenhasService {
     public synchronized Senha gerarSenha(TipoSenha tipo) {
         Senha senha = criarNovaSenha(tipo);
         getFila(tipo).add(senha);
+        persistir(senha);
         return senha;
     }
 
@@ -88,7 +147,8 @@ public class GerenciadorSenhasService {
         // Ao chamar o próximo paciente, encerra o anterior do mesmo guichê.
         Senha anterior = buscarAtendimentoAtual(guiche);
         if (anterior != null) {
-            finalizarAtendimento(guiche, anterior.getNumero());
+            anterior.marcarComoAtendida();
+            atualizarSenhasAtuais();
         }
         getFila(tipo).poll();
 
@@ -108,6 +168,7 @@ public class GerenciadorSenhasService {
         }
 
         registroAtendimentos.add(senha);
+        persistir(anterior, senha);
 
         return senha;
     }
@@ -144,10 +205,15 @@ public class GerenciadorSenhasService {
         senha.marcarComoAtendida();
 
         // Mantém o histórico e atualiza as senhas que ainda estão em atendimento.
+        atualizarSenhasAtuais();
+        persistir(senha);
+        return senha;
+    }
+
+    private void atualizarSenhasAtuais() {
         senhaAtual = ultimaSenhaEmAtendimento(null);
         senhaNormalAtual = ultimaSenhaEmAtendimento(TipoSenha.NORMAL);
         senhaPreferencialAtual = ultimaSenhaEmAtendimento(TipoSenha.PREFERENCIAL);
-        return senha;
     }
 
     private Senha ultimaSenhaEmAtendimento(TipoSenha tipo) {
@@ -260,6 +326,11 @@ public class GerenciadorSenhasService {
     }
 
     public synchronized void resetar() {
+        if (repositorio != null) repositorio.limpar();
+        limparMemoria();
+    }
+
+    private void limparMemoria() {
         numeroNormal = 0;
         numeroPreferencial = 0;
         senhaAtual = null;
