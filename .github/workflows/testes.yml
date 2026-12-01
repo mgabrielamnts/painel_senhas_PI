@@ -1,0 +1,28 @@
+name: Testes do painel
+
+on:
+  push:
+    branches:
+      - 'feat/adequacao-pi'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gerador
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: gerador/pom.xml
+      # Executa os testes antes de integrar as mudanças.
+      - run: mvn -B test
